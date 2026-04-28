@@ -1,0 +1,660 @@
+#pragma region VEXcode Generated Robot Configuration
+// Make sure all required headers are included.
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <math.h>
+#include <string.h>
+
+
+
+
+#include "vex.h"
+
+
+using namespace vex;
+
+
+// Brain should be defined by default
+brain Brain;
+
+
+
+
+// START IQ MACROS
+#define waitUntil(condition)                                                   \
+  do {                                                                         \
+    wait(5, msec);                                                             \
+  } while (!(condition))
+
+
+#define repeat(iterations)                                                     \
+  for (int iterator = 0; iterator < iterations; iterator++)
+// END IQ MACROS
+
+
+
+
+// Robot configuration code.
+inertial BrainInertial = inertial();
+motor MotorLeft = motor(PORT7, false);
+motor MotorRight = motor(PORT12, true);
+distance Distance5 = distance(PORT5);
+bumper Bumper3 = bumper(PORT3);
+optical Optical6 = optical(PORT6);
+motor MotorOptical = motor(PORT4, false);
+motor MotorArm = motor(PORT1, false);
+
+
+
+
+// generating and setting random seed
+void initializeRandomSeed(){
+  wait(100,msec);
+  double xAxis = BrainInertial.acceleration(xaxis) * 1000;
+  double yAxis = BrainInertial.acceleration(yaxis) * 1000;
+  double zAxis = BrainInertial.acceleration(zaxis) * 1000;
+  // Combine these values into a single integer
+  int seed = int(
+    xAxis + yAxis + zAxis
+  );
+  // Set the seed
+  srand(seed);
+}
+
+
+// Converts a color to a string
+const char* convertColorToString(color col) {
+  if (col == colorType::red) return "red";
+  else if (col == colorType::green) return "green";
+  else if (col == colorType::blue) return "blue";
+  else if (col == colorType::white) return "white";
+  else if (col == colorType::yellow) return "yellow";
+  else if (col == colorType::orange) return "orange";
+  else if (col == colorType::purple) return "purple";
+  else if (col == colorType::cyan) return "cyan";
+  else if (col == colorType::black) return "black";
+  else if (col == colorType::transparent) return "transparent";
+  else if (col == colorType::red_violet) return "red_violet";
+  else if (col == colorType::violet) return "violet";
+  else if (col == colorType::blue_violet) return "blue_violet";
+  else if (col == colorType::blue_green) return "blue_green";
+  else if (col == colorType::yellow_green) return "yellow_green";
+  else if (col == colorType::yellow_orange) return "yellow_orange";
+  else if (col == colorType::red_orange) return "red_orange";
+  else if (col == colorType::none) return "none";
+  else return "unknown";
+}
+
+
+
+
+// Convert colorType to string
+const char* convertColorToString(colorType col) {
+  if (col == colorType::red) return "red";
+  else if (col == colorType::green) return "green";
+  else if (col == colorType::blue) return "blue";
+  else if (col == colorType::white) return "white";
+  else if (col == colorType::yellow) return "yellow";
+  else if (col == colorType::orange) return "orange";
+  else if (col == colorType::purple) return "purple";
+  else if (col == colorType::cyan) return "cyan";
+  else if (col == colorType::black) return "black";
+  else if (col == colorType::transparent) return "transparent";
+  else if (col == colorType::red_violet) return "red_violet";
+  else if (col == colorType::violet) return "violet";
+  else if (col == colorType::blue_violet) return "blue_violet";
+  else if (col == colorType::blue_green) return "blue_green";
+  else if (col == colorType::yellow_green) return "yellow_green";
+  else if (col == colorType::yellow_orange) return "yellow_orange";
+  else if (col == colorType::red_orange) return "red_orange";
+  else if (col == colorType::none) return "none";
+  else return "unknown";
+}
+
+
+
+
+void vexcodeInit() {
+
+
+  // Initializing random seed.
+  initializeRandomSeed();
+}
+
+
+#pragma endregion VEXcode Generated Robot Configuration
+
+
+//----------------------------------------------------------------------------
+//                                                                            
+//    Module:       FinalProjectProgram.cpp                                                  
+//    Author:       Samuel Xu, Wesley Wang, Sue He, Harry Liu                                                
+//    Created:      10/20/2025                                                
+//    Description:  Final Program for VEX Project                                                
+//                                                                            
+//----------------------------------------------------------------------------
+
+
+// Include the IQ Library
+#include "iq_cpp.h"
+
+
+#include <string>
+#include <cmath>
+
+
+// Allows for easier use of the VEX Library
+using namespace vex;
+
+
+void rotateRobot(double targetAngle);
+void moveTo(double currentPos[2], double destination[2], bool detectColor, double colour[][2]);
+void recordColor(double colour[][2], int rowNum);
+int findColor();
+void detectPerson();
+void grabRelease(bool grab, double currentPos[]);
+void updateStatusScreen(int statusType, int condition);
+bool confirmDetection(double detectDistance);
+
+
+const double WHEEL_CIRC = 200, HEADING_ERROR = 10, PERIMETER = 1000;
+const double ANGLE_ERROR = 8.03, DISTANCE_ERROR = 34.5;
+
+
+void configureAllSensors()
+{
+  BrainInertial.calibrate();
+  wait(3, seconds);
+  BrainInertial.setHeading(0, degrees);
+  BrainInertial.setRotation(0, degrees);
+  MotorLeft.setPosition(0, turns);
+  MotorRight.setPosition(0, turns);
+  MotorArm.setPosition(0, degrees); //lowest position
+  MotorOptical.setPosition(0, degrees); //optical sensor downward facing
+  Brain.Screen.clearScreen();
+  Brain.Screen.setFont(mono15);
+  Optical6.setLight(ledState::on);
+  Optical6.setLightPower(100, percent);
+  MotorArm.setVelocity(40, percent);
+}
+
+
+motor_group Motors(MotorLeft, MotorRight);
+
+
+int main()
+{
+  // Initializing Robot Configuration. DO NOT REMOVE!
+  vexcodeInit();
+  updateStatusScreen(1, 0);
+  configureAllSensors();
+  // Begin project code
+ 
+  double colourPos[4][2] = {};
+  double currentPos[2] = {-0.5 * PERIMETER, -0.5 * PERIMETER};
+  double corner1Pos[2] = {-0.5 * PERIMETER, -0.5 * PERIMETER};
+  double corner2Pos[2] = {-0.5 * PERIMETER, 0.5 * PERIMETER};
+  double corner3Pos[2] = {0.5 * PERIMETER, 0.5 * PERIMETER};
+  double corner4Pos[2] = {0.5 * PERIMETER, -0.5 * PERIMETER};
+  double origin[2] = {0, 0};
+  int colourRow = 0;
+ 
+  //add startup procedure
+  updateStatusScreen(1, 1);
+  wait(1, seconds);
+
+
+  updateStatusScreen(3, 0);
+  moveTo(currentPos, corner2Pos, true, colourPos);
+  moveTo(currentPos, corner3Pos, true, colourPos);
+  moveTo(currentPos, corner4Pos, true, colourPos);
+  moveTo(currentPos, corner1Pos, true, colourPos);
+  updateStatusScreen(3, 1);
+
+
+  moveTo(currentPos, origin, false, colourPos);
+  rotateRobot(-BrainInertial.heading(degrees));
+  MotorOptical.spinFor(forward, 90, degrees);
+
+
+  while (colourRow != -1)
+  {
+    grabRelease(true, currentPos);
+    wait(3, seconds);
+    colourRow = findColor();
+    if (colourRow != -1)
+    {
+      updateStatusScreen(4, colourRow);
+      moveTo(currentPos, colourPos[colourRow], false, colourPos);
+      grabRelease(false, currentPos);
+
+
+      updateStatusScreen(3, 1);
+      moveTo(currentPos, origin, false, colourPos);
+      rotateRobot(-BrainInertial.heading(degrees));
+    }
+  }
+
+
+  updateStatusScreen(5, 0);
+  wait(3, seconds);
+  Optical6.setLight(ledState::off);
+  MotorOptical.spinFor(reverse,90,degrees);
+  Brain.programStop();
+}
+
+
+void moveTo(double currentPos[2], double destination[2], bool detectColor, double colour[][2])
+// this method moves the robot from current position to destination
+{
+  const double DETECT_DISTANCE = 80;
+  double distX = destination[0] - currentPos[0];
+  double distY = destination[1] - currentPos[1];
+  double targetAngle = 0;
+
+
+  if (distX < 0)
+    targetAngle = 270 - atan(distY / distX) * (180 / M_PI);
+  else
+    targetAngle = 90 - atan(distY/distX) * (180 / M_PI);
+
+
+  double currentAngle = BrainInertial.heading(degrees);
+  double angle = targetAngle - currentAngle;
+
+
+  if (angle < -180)
+    angle += 360;
+  else if (angle > 180)
+    angle -= 360;
+  if (fabs(angle) >= ANGLE_ERROR)
+    rotateRobot(angle);
+ 
+  //set encoder to zero after rotation
+  MotorLeft.setPosition(0, turns);
+  double distance = (sqrt(distX * distX + distY * distY) - DISTANCE_ERROR) / WHEEL_CIRC;
+  if (sqrt(distX * distX + distY * distY) - DISTANCE_ERROR < 0)
+    distance = 0.1;
+ 
+  Motors.spin(forward, 50, percent);
+  while (MotorLeft.position(turns) < distance && detectColor)
+  {
+    int rowNum = findColor();
+    wait(5, msec);
+    if (rowNum >= 0)
+      recordColor(colour, rowNum);
+    bool detected = confirmDetection(DETECT_DISTANCE);
+    if (detected)
+      detectPerson();
+  }
+
+
+  while (MotorLeft.position(turns) < distance)
+  {
+    bool detected = confirmDetection(DETECT_DISTANCE);
+    if (detected)
+      detectPerson();
+  }
+  Motors.stop();
+  currentPos[0]=destination[0];
+  currentPos[1]=destination[1];
+}
+
+
+void recordColor(double colour[][2], int rowNum)
+{
+  if (abs(BrainInertial.heading(degrees) - 360) < HEADING_ERROR || BrainInertial.heading(degrees) < HEADING_ERROR)
+  {
+    colour[rowNum][0] = -0.5 * PERIMETER;
+    colour[rowNum][1] = -0.5 * PERIMETER + MotorLeft.position(turns) * 200;
+  }
+  if (abs(BrainInertial.heading(degrees) - 90) < HEADING_ERROR)
+  {
+    colour[rowNum][0] = -0.5 * PERIMETER + MotorLeft.position(turns) * 200;
+    colour[rowNum][1] = 0.5 * PERIMETER;
+  }
+  if (abs(BrainInertial.heading(degrees) - 180) < HEADING_ERROR)
+  {
+    colour[rowNum][0]=0.5 * PERIMETER;
+    colour[rowNum][1]=0.5 * PERIMETER - MotorLeft.position(turns) * 200;
+  }
+  if (abs(BrainInertial.heading(degrees) - 270) < HEADING_ERROR)
+  {
+    colour[rowNum][0]=0.5 * PERIMETER - MotorLeft.position(turns) * 200;
+    colour[rowNum][1]=-0.5 * PERIMETER;
+  }
+}
+
+
+int findColor()
+{
+  double detectedHue = Optical6.hue();
+  double detectedBrightness = Optical6.brightness();
+  int arrayRow = -2;
+
+
+  const double RANGE = 40;
+  const double RANGE_ORANGE = 20;
+  const double ORANGE_START = 0;
+  const double YELLOW_START = 30;
+  const double GREEN_START = 100;
+  const double BLUE_START = 230;
+  const double BRIGHTNESS_START = 50;
+  const double RED_END = 345;
+
+
+  if (ORANGE_START <= detectedHue && detectedHue <= ORANGE_START + RANGE_ORANGE)
+  {
+    if (BRIGHTNESS_START <= detectedBrightness)
+      arrayRow = -2;
+    else
+      arrayRow = 0;
+  }
+
+
+  else if (YELLOW_START <= detectedHue && detectedHue <= YELLOW_START + RANGE)
+    arrayRow = 1;
+
+
+
+
+  else if (GREEN_START <= detectedHue && detectedHue <= GREEN_START + RANGE)
+    arrayRow = 2;
+
+
+  else if (BLUE_START <= detectedHue && detectedHue <= BLUE_START + RANGE)
+    arrayRow = 3;
+
+
+  else if (RED_END <= detectedHue)
+  {
+    if (detectedBrightness <= RANGE_ORANGE)
+      arrayRow = -1;
+    else
+      arrayRow = -2;
+  }
+
+
+  return arrayRow;
+}
+
+
+void detectPerson()
+{
+  const double TOLERANCE = 80;
+
+
+  updateStatusScreen(2, 0);
+
+
+  MotorLeft.stop();
+  MotorRight.stop();
+
+
+  wait(5, seconds);
+
+
+  bool detected = confirmDetection(TOLERANCE);
+
+
+  if (detected)
+  {
+    while (detected)
+    {
+      detected = confirmDetection(TOLERANCE);
+      Brain.playSound(siren2);
+    }
+    wait(5, seconds);
+  }
+
+
+  MotorLeft.spin(forward, 50, percent);
+  MotorRight.spin(forward, 50, percent);
+
+
+  updateStatusScreen(2, 1);
+}
+
+
+void grabRelease(bool grab, double currentPos[])
+{
+  const double angleRange = 50 * 9; //in degrees, 9 (input) : 1 (output)
+  const double dist5ToBump3 = 100; //in mm
+  const double distSensorRange = 200; //in mm
+  double distance = 0; //in mm
+  double empty[4][2] = {};
+  double destination[2] = {};
+  bool flag = false;
+
+
+  if (grab)
+  {
+    bool detected = confirmDetection(distSensorRange);
+    while (!detected)
+    {
+      detected = confirmDetection(distSensorRange);
+    }
+
+
+    distance = Distance5.objectDistance(mm);
+
+
+    MotorArm.setVelocity(40, percent);
+    MotorArm.spin(forward); //lifting arm
+
+
+    while (MotorArm.position(degrees) < (angleRange - ANGLE_ERROR))
+    {
+
+
+    }
+
+
+    MotorArm.stop(brake);
+
+
+    destination[0] = currentPos[0];
+    destination[1] = currentPos[1] + distance + dist5ToBump3;
+    moveTo(currentPos, destination, false, empty);
+
+
+    MotorArm.spin(reverse); //lowering arm
+
+
+   
+    while (MotorArm.position(degrees) > 0 && !flag)
+    {
+      if (Bumper3.pressing())
+      {
+        wait(1, seconds);
+
+
+        if (Bumper3.pressing())
+          flag = true;
+      }
+    }
+    MotorArm.stop(brake);
+  }
+
+
+  else
+  {
+    MotorArm.spin(forward);
+
+
+    while (MotorArm.position(degrees) < (angleRange - ANGLE_ERROR))
+    {
+
+
+    }
+    MotorArm.stop(brake);
+
+
+    rotateRobot(180);
+
+
+    MotorArm.spin(reverse);
+
+
+    while (MotorArm.position(degrees) > ANGLE_ERROR)
+    {
+
+
+    }
+
+
+    MotorArm.stop(brake);
+  }
+}
+
+
+void updateStatusScreen(int statusType, int condition)
+//statusType: "startup" = 1, "path obstructed" = 2, "locations" = 3, "package delivery" = 4, "shutdown" = 5
+{
+  Brain.Screen.setCursor(1,1);
+
+
+  if (statusType != 1)
+    Brain.Screen.clearLine(1);
+
+
+  if (statusType == 1)
+  {
+    if (condition == 0)
+    {
+      Brain.Screen.print("Group %d:", 12);
+      Brain.Screen.setCursor(2, 1);
+      Brain.Screen.print("SX WW HL SH");
+      Brain.Screen.setCursor(3, 1);
+      Brain.Screen.print("initiating startup");
+    }
+
+
+    else if (condition == 1)
+    {
+      Brain.Screen.clearLine(1);
+      Brain.Screen.clearLine(2);
+      Brain.Screen.clearLine(3);
+      Brain.Screen.print("startup complete");
+    }
+
+
+    else
+      Brain.Screen.print("error (startup)");
+  }
+
+
+  else if (statusType == 2)
+  {
+    Brain.Screen.setCursor(3,1);
+
+
+    if (condition == 0)
+      Brain.Screen.print("path obstructed");
+    else if (condition == 1)
+      Brain.Screen.clearLine(3);
+    else
+      Brain.Screen.print("error (obstruction)");
+  }
+
+
+  else if (statusType == 3)
+  {
+    if (condition == 0)
+      Brain.Screen.print("recording drop offs");
+    else if (condition == 1)
+      Brain.Screen.print("all set to deliver");
+    else
+      Brain.Screen.print("error (locations)");
+  }
+
+
+  else if (statusType == 4)
+  {
+    if (condition == 0)
+      Brain.Screen.print("delivering orange");
+    else if (condition == 1)
+      Brain.Screen.print("delivering yellow");
+    else if (condition == 2)
+      Brain.Screen.print("delivering green");
+    else if (condition == 3)
+      Brain.Screen.print("delivering blue");
+    else
+      Brain.Screen.print("error (delivery)");
+  }
+
+
+  else if (statusType == 5)
+    Brain.Screen.print("shutting down");
+ 
+  else //for debugging
+    Brain.Screen.print("error (spelling)");
+}
+
+
+void rotateRobot(double targetAngle)
+{
+    // Zero the gyro reading
+    BrainInertial.resetRotation();
+    wait(50, msec);
+
+
+    // Apply velocity settings
+    MotorLeft.setVelocity(20, percent);
+    MotorRight.setVelocity(20, percent);
+
+
+    while (targetAngle < -180)
+      targetAngle += 360;
+    while (targetAngle > 180)
+      targetAngle -= 360;
+
+
+    // Determine direction of rotation
+    bool rotateCW = (targetAngle > 0);
+
+
+    if (fabs(targetAngle) > ANGLE_ERROR)
+    {
+      if (rotateCW)
+      {
+        MotorLeft.spin(forward);
+        MotorRight.spin(reverse);
+      }
+      else
+      {
+        MotorLeft.spin(reverse);
+        MotorRight.spin(forward);
+      }
+    }
+
+
+    // Spin until the inertial sensor reaches the magnitude of the target
+   
+      while (fabs(BrainInertial.rotation(degrees)) < (fabs(targetAngle) - ANGLE_ERROR))
+      {
+       
+      }
+
+
+    // Stop once angle is reached
+    MotorLeft.stop();
+    MotorRight.stop();
+}
+
+
+bool confirmDetection(double detectDistance)
+{
+  bool detected = true;
+
+
+  for (int i = 0; i < 10 && detected; i++)
+  {
+    if (Distance5.objectDistance(mm) >= detectDistance)
+      detected = false;
+   
+    wait(1, msec);
+  }
+  return detected;
+}
