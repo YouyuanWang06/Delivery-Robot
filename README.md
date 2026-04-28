@@ -1,2 +1,2 @@
 # Delivery-Robot
-Code of robot projects
+A robot project using VEX robot and C++ coding
